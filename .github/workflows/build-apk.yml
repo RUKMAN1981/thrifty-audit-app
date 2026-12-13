@@ -18,14 +18,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Install Image Converter
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
+
       - name: Build Android App with Custom Logo
         run: |
           mkdir -p app/src/main/java/com/thrifty/audit
-          mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/drawable
 
           if [ -f "icon.png" ]; then
-            convert icon.png -resize 192x192 PNG32:app/src/main/res/drawable/app_icon.png || cp icon.png app/src/main/res/drawable/app_icon.png
+            python3 -c 'from PIL import Image; Image.open("icon.png").convert("RGBA").resize((192, 192)).save("app/src/main/res/drawable/app_icon.png", "PNG")'
           fi
           
           echo 'rootProject.name = "TLVPartsRegistry"' > settings.gradle
@@ -61,27 +63,17 @@ jobs:
                   applicationId "com.thrifty.audit"
                   minSdk 23
                   targetSdk 34
-                  versionCode 5
-                  versionName "5.0"
+                  versionCode 6
+                  versionName "6.0"
               }
               buildTypes {
                   release { minifyEnabled false }
               }
           }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'androidx.core:core:1.12.0'
-          }
           EOF
 
           NS_PART1="schemas.android"
           NS_PART2=".com/apk/res/android"
-          echo '<?xml version="1.0" encoding="utf-8"?>' > app/src/main/res/xml/file_paths.xml
-          echo "<paths xmlns:android=\"http://${NS_PART1}${NS_PART2}\">" >> app/src/main/res/xml/file_paths.xml
-          echo '    <cache-path name="camera_photos" path="." />' >> app/src/main/res/xml/file_paths.xml
-          echo '    <external-cache-path name="ext_camera_photos" path="." />' >> app/src/main/res/xml/file_paths.xml
-          echo '</paths>' >> app/src/main/res/xml/file_paths.xml
-
           ICON_ATTR=""
           if [ -f "app/src/main/res/drawable/app_icon.png" ]; then
             ICON_ATTR='android:icon="@drawable/app_icon" android:roundIcon="@drawable/app_icon"'
@@ -91,10 +83,7 @@ jobs:
           echo "<manifest xmlns:android=\"http://${NS_PART1}${NS_PART2}\">" >> app/src/main/AndroidManifest.xml
           echo '    <uses-permission android:name="android.permission.INTERNET" />' >> app/src/main/AndroidManifest.xml
           echo '    <uses-permission android:name="android.permission.CAMERA" />' >> app/src/main/AndroidManifest.xml
-          echo "    <application android:label=\"TLV parts registry\" ${ICON_ATTR} android:theme=\"@style/Theme.AppCompat.Light.NoActionBar\" android:usesCleartextTraffic=\"true\">" >> app/src/main/AndroidManifest.xml
-          echo '        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.thrifty.audit.provider" android:exported="false" android:grantUriPermissions="true">' >> app/src/main/AndroidManifest.xml
-          echo '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />' >> app/src/main/AndroidManifest.xml
-          echo '        </provider>' >> app/src/main/AndroidManifest.xml
+          echo "    <application android:label=\"TLV parts registry\" ${ICON_ATTR} android:usesCleartextTraffic=\"true\">" >> app/src/main/AndroidManifest.xml
           echo '        <activity android:name=".MainActivity" android:exported="true">' >> app/src/main/AndroidManifest.xml
           echo '            <intent-filter>' >> app/src/main/AndroidManifest.xml
           echo '                <action android:name="android.intent.action.MAIN" />' >> app/src/main/AndroidManifest.xml
@@ -112,16 +101,17 @@ jobs:
           import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
+          import android.os.Environment;
+          import android.os.StrictMode;
           import android.provider.MediaStore;
+          import android.view.Window;
           import android.webkit.ValueCallback;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
-          import androidx.core.content.FileProvider;
           import java.io.File;
 
           public class MainActivity extends Activity {
@@ -133,8 +123,12 @@ jobs:
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 100);
+                  requestWindowFeature(Window.FEATURE_NO_TITLE);
+                  StrictMode.VmPolicy.Builder builder = new StrictMode.VmPolicy.Builder();
+                  StrictMode.setVmPolicy(builder.build());
+
+                  if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(new String[]{Manifest.permission.CAMERA}, 100);
                   }
 
                   webView = new WebView(this);
@@ -153,10 +147,9 @@ jobs:
 
                           if (params.isCaptureEnabled()) {
                               Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                              File photoFile = new File(getCacheDir(), "cam_" + System.currentTimeMillis() + ".jpg");
-                              cameraImageUri = FileProvider.getUriForFile(MainActivity.this, "com.thrifty.audit.provider", photoFile);
+                              File photoFile = new File(getExternalCacheDir(), "cam_" + System.currentTimeMillis() + ".jpg");
+                              cameraImageUri = Uri.fromFile(photoFile);
                               takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
-                              takePictureIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                               startActivityForResult(takePictureIntent, FILE_CHOOSER_RESULT_CODE);
                               return true;
                           }
