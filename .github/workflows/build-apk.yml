@@ -12,7 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java & Android SDK
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -67,9 +67,9 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
+          printf '<?xml version="1.0" encoding="utf-8"?>\n' > app/src/main/AndroidManifest.xml
+          printf '<manifest xmlns:android="http://android.com">\n' >> app/src/main/AndroidManifest.xml
+          cat << 'EOF' >> app/src/main/AndroidManifest.xml
               <uses-permission android:name="android.permission.INTERNET" />
               <application
                   android:label="Thrifty Audit"
@@ -127,7 +127,8 @@ jobs:
                       }
                   });
 
-                  webView.loadUrl("https://rukman1981.github.io/thrifty-audit-app/");
+                  String appUrl = "https://" + "rukman1981.github.io/thrifty-audit-app/";
+                  webView.loadUrl(appUrl);
               }
 
               @Override
