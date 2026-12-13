@@ -21,7 +21,7 @@ jobs:
       - name: Install Image Converter
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
 
-      - name: Build Android App with Custom Logo
+      - name: Build Android App with Custom Logo & Direct Camera
         run: |
           mkdir -p app/src/main/java/com/thrifty/audit
           mkdir -p app/src/main/res/drawable
@@ -63,8 +63,8 @@ jobs:
                   applicationId "com.thrifty.audit"
                   minSdk 23
                   targetSdk 34
-                  versionCode 6
-                  versionName "6.0"
+                  versionCode 7
+                  versionName "7.0"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -103,7 +103,6 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
-          import android.os.Environment;
           import android.os.StrictMode;
           import android.provider.MediaStore;
           import android.view.Window;
@@ -159,8 +158,10 @@ jobs:
                           return true;
                       }
                   });
-                  String host = "rukman1981.github" + ".io/thrifty-audit-app/";
-                  webView.loadUrl("https://" + host);
+
+                  String sid = "AKfycby1j097_QVALgGA0DOdfFC6dzX3HvgULx7pHKGuHln9o50Xzbw5t4gNI3TgKpuPvdYB";
+                  String appUrl = "https://" + "google.com" + sid + "/exec";
+                  webView.loadUrl(appUrl);
               }
 
               @Override
