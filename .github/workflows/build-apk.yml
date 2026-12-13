@@ -21,7 +21,7 @@ jobs:
       - name: Install Image Converter
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
 
-      - name: Build Android App with Custom Logo & Direct Camera
+      - name: Build Android App with Native Camera & File Bridge
         run: |
           mkdir -p app/src/main/java/com/thrifty/audit
           mkdir -p app/src/main/res/drawable
@@ -35,19 +35,11 @@ jobs:
 
           cat << 'EOF' > build.gradle
           buildscript {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-              dependencies {
-                  classpath 'com.android.tools.build:gradle:8.2.2'
-              }
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
           }
           allprojects {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+              repositories { google(); mavenCentral() }
           }
           EOF
 
@@ -63,8 +55,8 @@ jobs:
                   applicationId "com.thrifty.audit"
                   minSdk 23
                   targetSdk 34
-                  versionCode 8
-                  versionName "8.0"
+                  versionCode 9
+                  versionName "9.0"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -100,31 +92,31 @@ jobs:
           import android.app.Activity;
           import android.content.Intent;
           import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Bitmap;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
-          import android.os.StrictMode;
           import android.provider.MediaStore;
+          import android.provider.OpenableColumns;
+          import android.util.Base64;
           import android.view.Window;
-          import android.webkit.ValueCallback;
-          import android.webkit.WebChromeClient;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import java.io.File;
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
 
           public class MainActivity extends Activity {
               private WebView webView;
-              private ValueCallback<Uri[]> filePathCallback;
-              private Uri cameraImageUri;
-              private static final int FILE_CHOOSER_RESULT_CODE = 1;
+              private static final int REQ_CAMERA = 101;
+              private static final int REQ_GALLERY = 102;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   requestWindowFeature(Window.FEATURE_NO_TITLE);
-                  StrictMode.VmPolicy.Builder builder = new StrictMode.VmPolicy.Builder();
-                  StrictMode.setVmPolicy(builder.build());
 
                   if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                       requestPermissions(new String[]{Manifest.permission.CAMERA}, 100);
@@ -135,53 +127,96 @@ jobs:
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
-                  settings.setAllowFileAccess(true);
                   webView.setWebViewClient(new WebViewClient());
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePath, FileChooserParams params) {
-                          if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                          filePathCallback = filePath;
-                          cameraImageUri = null;
-
-                          if (params.isCaptureEnabled()) {
-                              Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                              File photoFile = new File(getExternalCacheDir(), "cam_" + System.currentTimeMillis() + ".jpg");
-                              cameraImageUri = Uri.fromFile(photoFile);
-                              takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
-                              startActivityForResult(takePictureIntent, FILE_CHOOSER_RESULT_CODE);
-                              return true;
-                          }
-
-                          Intent intent = params.createIntent();
-                          startActivityForResult(intent, FILE_CHOOSER_RESULT_CODE);
-                          return true;
-                      }
-                  });
+                  webView.addJavascriptInterface(new WebAppInterface(), "AndroidApp");
 
                   String sub = "script.";
                   String dom = "google.com";
                   String path = "/macros/s/";
                   String sid = "AKfycby1j097_QVALgGA0DOdfFC6dzX3HvgULx7pHKGuHln9o50Xzbw5t4gNI3TgKpuPvdYB";
-                  String appUrl = "https://" + sub + dom + path + sid + "/exec";
-                  webView.loadUrl(appUrl);
+                  webView.loadUrl("https://" + sub + dom + path + sid + "/exec");
+              }
+
+              public class WebAppInterface {
+                  @JavascriptInterface
+                  public void openCamera() {
+                      if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.CAMERA}, 100);
+                          return;
+                      }
+                      Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                      startActivityForResult(intent, REQ_CAMERA);
+                  }
+
+                  @JavascriptInterface
+                  public void openGallery() {
+                      Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                      intent.setType("*/*");
+                      intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                      startActivityForResult(Intent.createChooser(intent, "Select Files"), REQ_GALLERY);
+                  }
               }
 
               @Override
               protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  if (requestCode == FILE_CHOOSER_RESULT_CODE && filePathCallback != null) {
-                      Uri[] results = null;
-                      if (resultCode == Activity.RESULT_OK) {
-                          if (cameraImageUri != null) {
-                              results = new Uri[]{cameraImageUri};
-                          } else if (data != null) {
-                              results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                  if (resultCode != Activity.RESULT_OK || data == null) return;
+                  try {
+                      if (requestCode == REQ_CAMERA && data.getExtras() != null) {
+                          Bitmap photo = (Bitmap) data.getExtras().get("data");
+                          if (photo != null) {
+                              ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                              photo.compress(Bitmap.CompressFormat.JPEG, 90, baos);
+                              String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                              String name = "Camera_" + System.currentTimeMillis() + ".jpg";
+                              sendToWeb(name, "image/jpeg", b64);
+                          }
+                      } else if (requestCode == REQ_GALLERY) {
+                          if (data.getClipData() != null) {
+                              int count = data.getClipData().getItemCount();
+                              for (int i = 0; i < count; i++) {
+                                  processUri(data.getClipData().getItemAt(i).getUri());
+                              }
+                          } else if (data.getData() != null) {
+                              processUri(data.getData());
                           }
                       }
-                      filePathCallback.onReceiveValue(results);
-                      filePathCallback = null;
-                      cameraImageUri = null;
-                  }
+                  } catch (Exception e) {}
+              }
+
+              private void processUri(Uri uri) throws Exception {
+                  String mime = getContentResolver().getType(uri);
+                  if (mime == null) mime = "application/octet-stream";
+                  String name = getFileName(uri);
+                  InputStream is = getContentResolver().openInputStream(uri);
+                  ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                  byte[] buf = new byte[8192];
+                  int len;
+                  while ((len = is.read(buf)) != -1) baos.write(buf, 0, len);
+                  is.close();
+                  String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                  sendToWeb(name, mime, b64);
+              }
+
+              private String getFileName(Uri uri) {
+                  String result = "File_" + System.currentTimeMillis();
+                  try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                      if (cursor != null && cursor.moveToFirst()) {
+                          int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                          if (idx >= 0) result = cursor.getString(idx);
+                      }
+                  } catch (Exception e) {}
+                  return result;
+              }
+
+              private void sendToWeb(final String name, final String mime, final String b64) {
+                  final String js = "javascript:if(typeof receiveNativeAndroidFile==='function'){receiveNativeAndroidFile('" +
+                      name.replace("'", "") + "','" + mime + "','" + b64 + "');}";
+                  runOnUiThread(new Runnable() {
+                      @Override
+                      public void run() {
+                          webView.evaluateJavascript(js, null);
+                      }
+                  });
               }
 
               @Override
