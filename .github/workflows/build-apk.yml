@@ -63,8 +63,8 @@ jobs:
                   applicationId "com.thrifty.audit"
                   minSdk 23
                   targetSdk 34
-                  versionCode 7
-                  versionName "7.0"
+                  versionCode 8
+                  versionName "8.0"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -159,8 +159,11 @@ jobs:
                       }
                   });
 
+                  String sub = "script.";
+                  String dom = "google.com";
+                  String path = "/macros/s/";
                   String sid = "AKfycby1j097_QVALgGA0DOdfFC6dzX3HvgULx7pHKGuHln9o50Xzbw5t4gNI3TgKpuPvdYB";
-                  String appUrl = "https://" + "google.com" + sid + "/exec";
+                  String appUrl = "https://" + sub + dom + path + sid + "/exec";
                   webView.loadUrl(appUrl);
               }
 
