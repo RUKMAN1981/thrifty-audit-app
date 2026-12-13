@@ -24,16 +24,10 @@ jobs:
           mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/drawable
 
-          python3 -c '
-          import os
-          if os.path.exists("icon.png"):
-              try:
-                  from PIL import Image
-                  img = Image.open("icon.png").convert("RGBA").resize((192, 192))
-                  img.save("app/src/main/res/drawable/app_icon.png", "PNG")
-              except Exception:
-                  os.system("ffmpeg -y -i icon.png -vf scale=192:192 app/src/main/res/drawable/app_icon.png 2>/dev/null || cp icon.png app/src/main/res/drawable/app_icon.png")
-          '
+          if [ -f "icon.png" ]; then
+            pip install pillow -q
+            python3 -c 'from PIL import Image; Image.open("icon.png").convert("RGBA").resize((192, 192)).save("app/src/main/res/drawable/app_icon.png", "PNG")'
+          fi
           
           echo 'rootProject.name = "TLVPartsRegistry"' > settings.gradle
           echo 'include ":app"' >> settings.gradle
@@ -68,8 +62,8 @@ jobs:
                   applicationId "com.thrifty.audit"
                   minSdk 23
                   targetSdk 34
-                  versionCode 3
-                  versionName "3.0"
+                  versionCode 4
+                  versionName "4.0"
               }
               buildTypes {
                   release { minifyEnabled false }
