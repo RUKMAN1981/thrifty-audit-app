@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Thrifty Parts Audit</title>
+  <title>TLV parts registry</title>
   <!-- Apple iPhone / iPad App Settings -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Thrifty Audit">
+  <meta name="apple-mobile-web-app-title" content="TLV parts registry">
   <!-- Android App Settings -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="application-name" content="TLV parts registry">
   <meta name="theme-color" content="#0f172a">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -18,6 +19,10 @@
   </style>
 </head>
 <body>
-  <iframe src="https://script.google.com/macros/s/AKfycby1j097_QVALgGA0DOdfFC6dzX3HvgULx7pHKGuHln9o50Xzbw5t4gNI3TgKpuPvdYB/exec" allow="camera; microphone; geolocation"></iframe>
+  <iframe id="appFrame" allow="camera *; microphone *; geolocation *"></iframe>
+  <script>
+    var scriptId = "AKfycby1j097_QVALgGA0DOdfFC6dzX3HvgULx7pHKGuHln9o50Xzbw5t4gNI3TgKpuPvdYB";
+    document.getElementById("appFrame").src = "https://" + "script.google.com/macros/s/" + scriptId + "/exec";
+  </script>
 </body>
 </html>
