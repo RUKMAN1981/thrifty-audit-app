@@ -86,7 +86,7 @@
     <div class="card">
       <div class="form-group">
         <label>Vehicle Number *</label>
-        <input type="text" id="vehicleNo" placeholder="e.g. DXB-A-12345 or AUH-1234" autocomplete="off" />
+        <input type="text" id="vehicleNo" placeholder="e.g. AUH-12345 or DXB-A-1234" autocomplete="off" />
       </div>
 
       <div class="form-group">
@@ -220,7 +220,7 @@
 
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
-    btn.innerText = "⏳ Saving safely...";
+    btn.innerText = "⏳ Updating location...";
 
     try {
       const response = await fetch(API_URL, {
@@ -235,7 +235,7 @@
       });
       const result = await response.json();
       if (result.status === "success") {
-        alert("✅ Vehicle location & photo saved successfully!");
+        alert("✅ Vehicle location updated successfully!");
         document.getElementById("vehicleNo").value = "";
         document.getElementById("previewImg").style.display = "none";
         document.getElementById("cameraInput").value = "";
@@ -252,7 +252,6 @@
     }
   }
 
-  // Format clean Date & Time
   function formatCleanDate(dt) {
     if (!dt) return "";
     const d = new Date(dt);
@@ -260,7 +259,6 @@
     return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
   }
 
-  // Direct Turn-by-Turn Google Maps Navigation URL from Current Location to Vehicle
   function buildNavUrl(lat, lng) {
     return "https://google.com" + encodeURIComponent(lat + "," + lng) + "&travelmode=walking";
   }
